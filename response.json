@@ -1,0 +1,488 @@
+{
+  "best_page": 1,
+  "critical_failures": [
+    "Document is significantly handwritten (41.2% handwriting) - only printed documents are accepted"
+  ],
+  "downloaded_filename": "pdf-test.pdf.pdf",
+  "file_path": "downloads/pdf-test.pdf.pdf",
+  "file_type": "PDF",
+  "final_quality_score": 71.2,
+  "florence_override": {
+    "applied": true,
+    "confidence": 0.7,
+    "explanation": "{'<MORE_DETAILED_CAPTION>': 'The image is a screenshot of a PDF test file for a computer. The file is titled \"PDF Test File\" and has the logo of Yukon Education on the top left corner. Below the logo,",
+    "is_printed": true
+  },
+  "has_critical_failures": true,
+  "message": "Document accepted - Very high OCR confidence (92.5%) and Florence-2 confirmed printed text. Handwriting detection (41.2%) was false positive (likely bold text or formatting).",
+  "page_results": [
+    {
+      "critical_failures": [
+        "Document is significantly handwritten (41.2% handwriting) - only printed documents are accepted"
+      ],
+      "final_quality_score": 71.2,
+      "florence_override": {
+        "applied": true,
+        "confidence": 0.7,
+        "explanation": "{'<MORE_DETAILED_CAPTION>': 'The image is a screenshot of a PDF test file for a computer. The file is titled \"PDF Test File\" and has the logo of Yukon Education on the top left corner. Below the logo,",
+        "is_printed": true
+      },
+      "handwriting_percentage": 41.17,
+      "has_critical_failures": true,
+      "message": "Document accepted - Very high OCR confidence (92.5%) and Florence-2 confirmed printed text. Handwriting detection (41.2%) was false positive (likely bold text or formatting).",
+      "ocr_confidence": 92.48,
+      "page_number": 1,
+      "priority": "Normal",
+      "stage_results": [
+        {
+          "checks": {
+            "blur": true,
+            "blur_details": {
+              "blur_score": 411.06,
+              "message": "Image sharpness acceptable",
+              "threshold": 60.0
+            },
+            "blur_failure_type": "pass",
+            "brightness": false,
+            "brightness_details": {
+              "brightness": 251.64,
+              "max_threshold": 220,
+              "message": "Lighting slightly suboptimal - may affect quality",
+              "min_threshold": 35,
+              "status": "too_bright"
+            },
+            "brightness_failure_type": "warning",
+            "contrast": true,
+            "contrast_details": {
+              "contrast_score": 25.9,
+              "message": "Contrast acceptable",
+              "threshold": 22.0
+            },
+            "contrast_failure_type": "pass",
+            "corruption": false,
+            "corruption_details": {
+              "edge_density": 0.61,
+              "irregularity_score": 251.09,
+              "message": "Some distortion or broader lines detected - may affect readability",
+              "thick_line_ratio": 2.76
+            },
+            "corruption_failure_type": "warning",
+            "resolution": true,
+            "resolution_details": {
+              "height": 3301,
+              "message": "Resolution acceptable",
+              "min_height_required": 300,
+              "min_width_required": 400,
+              "width": 2550
+            },
+            "resolution_failure_type": "pass",
+            "skew": true,
+            "skew_details": {
+              "message": "Document alignment acceptable",
+              "skew_angle": 0.0,
+              "threshold": 15.0
+            },
+            "skew_failure_type": "pass",
+            "white_space": false,
+            "white_space_details": {
+              "message": "High white space detected - may be mostly blank",
+              "threshold": 80.0,
+              "white_space_percent": 98.04
+            },
+            "white_space_failure_type": "warning"
+          },
+          "critical_failures": [],
+          "passed": true,
+          "rejection_reasons": [
+            "Lighting slightly suboptimal - may affect quality",
+            "High white space detected - may be mostly blank",
+            "Some distortion or broader lines detected - may affect readability"
+          ],
+          "stage": "Stage 1: Basic Quality Checks",
+          "stage_score": 78.57,
+          "warnings": [
+            "Lighting slightly suboptimal - may affect quality",
+            "High white space detected - may be mostly blank",
+            "Some distortion or broader lines detected - may affect readability"
+          ]
+        },
+        {
+          "analysis": {
+            "average_confidence": 92.48,
+            "character_count": 332,
+            "high_confidence_words_count": 60,
+            "text_regions_count": 6,
+            "total_words": 62,
+            "words": [
+              {
+                "confidence": 95,
+                "text": "Yukon"
+              },
+              {
+                "confidence": 96,
+                "text": "Education"
+              },
+              {
+                "confidence": 95,
+                "text": "Education"
+              },
+              {
+                "confidence": 95,
+                "text": "PDF"
+              },
+              {
+                "confidence": 95,
+                "text": "Test"
+              },
+              {
+                "confidence": 95,
+                "text": "File"
+              },
+              {
+                "confidence": 96,
+                "text": "Congratulations,"
+              },
+              {
+                "confidence": 96,
+                "text": "your"
+              },
+              {
+                "confidence": 96,
+                "text": "computer"
+              },
+              {
+                "confidence": 96,
+                "text": "is"
+              },
+              {
+                "confidence": 96,
+                "text": "equipped"
+              },
+              {
+                "confidence": 96,
+                "text": "with"
+              },
+              {
+                "confidence": 95,
+                "text": "a"
+              },
+              {
+                "confidence": 95,
+                "text": "PDF"
+              },
+              {
+                "confidence": 96,
+                "text": "(Portable"
+              },
+              {
+                "confidence": 96,
+                "text": "Document"
+              },
+              {
+                "confidence": 96,
+                "text": "Format)"
+              },
+              {
+                "confidence": 95,
+                "text": "reader!"
+              },
+              {
+                "confidence": 96,
+                "text": "You"
+              },
+              {
+                "confidence": 96,
+                "text": "should"
+              }
+            ]
+          },
+          "checks": {
+            "average_confidence": true,
+            "character_count": true,
+            "high_confidence_words": true,
+            "text_regions": true
+          },
+          "critical_failures": [],
+          "passed": true,
+          "rejection_reasons": [],
+          "stage": "Stage 2: OCR Confidence Analysis",
+          "stage_score": 96.99,
+          "warnings": []
+        },
+        {
+          "action": "REJECT",
+          "analysis": {
+            "baseline_variance_score": 60,
+            "component_variance_score": 10.56,
+            "distribution": {
+              "average_region_score": 0.09,
+              "handwriting_region_percentage": 0.0,
+              "handwriting_regions": 0,
+              "is_concentrated": true,
+              "is_spread_out": false,
+              "total_regions": 16
+            },
+            "handwriting_percentage": 41.17,
+            "spacing_irregularity_score": 100,
+            "stroke_width_score": 0.18
+          },
+          "critical_failures": [
+            "Document is significantly handwritten (41.2% handwriting) - only printed documents are accepted"
+          ],
+          "passed": false,
+          "rejection_reasons": [
+            "Document is significantly handwritten (41.2% handwriting) - only printed documents are accepted"
+          ],
+          "stage": "Stage 3: Handwriting Detection",
+          "stage_score": 0,
+          "warnings": []
+        },
+        {
+          "brisque_score": 1.99,
+          "critical_failures": [],
+          "passed": true,
+          "quality_level": "Excellent",
+          "rejection_reasons": [],
+          "stage": "Stage 4: Overall Quality Score (BRISQUE)",
+          "stage_score": 98.01,
+          "warnings": []
+        }
+      ],
+      "status": "ACCEPTED",
+      "total_pages": 1,
+      "warnings": [
+        "Lighting slightly suboptimal - may affect quality",
+        "High white space detected - may be mostly blank",
+        "Some distortion or broader lines detected - may affect readability"
+      ]
+    }
+  ],
+  "priority": "Normal",
+  "processing_time_seconds": 89.41,
+  "rejection_reasons": [],
+  "source": "url",
+  "source_url": "https://www.orimi.com/pdf-test.pdf",
+  "stage_results": [
+    {
+      "checks": {
+        "blur": true,
+        "blur_details": {
+          "blur_score": 411.06,
+          "message": "Image sharpness acceptable",
+          "threshold": 60.0
+        },
+        "blur_failure_type": "pass",
+        "brightness": false,
+        "brightness_details": {
+          "brightness": 251.64,
+          "max_threshold": 220,
+          "message": "Lighting slightly suboptimal - may affect quality",
+          "min_threshold": 35,
+          "status": "too_bright"
+        },
+        "brightness_failure_type": "warning",
+        "contrast": true,
+        "contrast_details": {
+          "contrast_score": 25.9,
+          "message": "Contrast acceptable",
+          "threshold": 22.0
+        },
+        "contrast_failure_type": "pass",
+        "corruption": false,
+        "corruption_details": {
+          "edge_density": 0.61,
+          "irregularity_score": 251.09,
+          "message": "Some distortion or broader lines detected - may affect readability",
+          "thick_line_ratio": 2.76
+        },
+        "corruption_failure_type": "warning",
+        "resolution": true,
+        "resolution_details": {
+          "height": 3301,
+          "message": "Resolution acceptable",
+          "min_height_required": 300,
+          "min_width_required": 400,
+          "width": 2550
+        },
+        "resolution_failure_type": "pass",
+        "skew": true,
+        "skew_details": {
+          "message": "Document alignment acceptable",
+          "skew_angle": 0.0,
+          "threshold": 15.0
+        },
+        "skew_failure_type": "pass",
+        "white_space": false,
+        "white_space_details": {
+          "message": "High white space detected - may be mostly blank",
+          "threshold": 80.0,
+          "white_space_percent": 98.04
+        },
+        "white_space_failure_type": "warning"
+      },
+      "critical_failures": [],
+      "passed": true,
+      "rejection_reasons": [
+        "Lighting slightly suboptimal - may affect quality",
+        "High white space detected - may be mostly blank",
+        "Some distortion or broader lines detected - may affect readability"
+      ],
+      "stage": "Stage 1: Basic Quality Checks",
+      "stage_score": 78.57,
+      "warnings": [
+        "Lighting slightly suboptimal - may affect quality",
+        "High white space detected - may be mostly blank",
+        "Some distortion or broader lines detected - may affect readability"
+      ]
+    },
+    {
+      "analysis": {
+        "average_confidence": 92.48,
+        "character_count": 332,
+        "high_confidence_words_count": 60,
+        "text_regions_count": 6,
+        "total_words": 62,
+        "words": [
+          {
+            "confidence": 95,
+            "text": "Yukon"
+          },
+          {
+            "confidence": 96,
+            "text": "Education"
+          },
+          {
+            "confidence": 95,
+            "text": "Education"
+          },
+          {
+            "confidence": 95,
+            "text": "PDF"
+          },
+          {
+            "confidence": 95,
+            "text": "Test"
+          },
+          {
+            "confidence": 95,
+            "text": "File"
+          },
+          {
+            "confidence": 96,
+            "text": "Congratulations,"
+          },
+          {
+            "confidence": 96,
+            "text": "your"
+          },
+          {
+            "confidence": 96,
+            "text": "computer"
+          },
+          {
+            "confidence": 96,
+            "text": "is"
+          },
+          {
+            "confidence": 96,
+            "text": "equipped"
+          },
+          {
+            "confidence": 96,
+            "text": "with"
+          },
+          {
+            "confidence": 95,
+            "text": "a"
+          },
+          {
+            "confidence": 95,
+            "text": "PDF"
+          },
+          {
+            "confidence": 96,
+            "text": "(Portable"
+          },
+          {
+            "confidence": 96,
+            "text": "Document"
+          },
+          {
+            "confidence": 96,
+            "text": "Format)"
+          },
+          {
+            "confidence": 95,
+            "text": "reader!"
+          },
+          {
+            "confidence": 96,
+            "text": "You"
+          },
+          {
+            "confidence": 96,
+            "text": "should"
+          }
+        ]
+      },
+      "checks": {
+        "average_confidence": true,
+        "character_count": true,
+        "high_confidence_words": true,
+        "text_regions": true
+      },
+      "critical_failures": [],
+      "passed": true,
+      "rejection_reasons": [],
+      "stage": "Stage 2: OCR Confidence Analysis",
+      "stage_score": 96.99,
+      "warnings": []
+    },
+    {
+      "action": "REJECT",
+      "analysis": {
+        "baseline_variance_score": 60,
+        "component_variance_score": 10.56,
+        "distribution": {
+          "average_region_score": 0.09,
+          "handwriting_region_percentage": 0.0,
+          "handwriting_regions": 0,
+          "is_concentrated": true,
+          "is_spread_out": false,
+          "total_regions": 16
+        },
+        "handwriting_percentage": 41.17,
+        "spacing_irregularity_score": 100,
+        "stroke_width_score": 0.18
+      },
+      "critical_failures": [
+        "Document is significantly handwritten (41.2% handwriting) - only printed documents are accepted"
+      ],
+      "passed": false,
+      "rejection_reasons": [
+        "Document is significantly handwritten (41.2% handwriting) - only printed documents are accepted"
+      ],
+      "stage": "Stage 3: Handwriting Detection",
+      "stage_score": 0,
+      "warnings": []
+    },
+    {
+      "brisque_score": 1.99,
+      "critical_failures": [],
+      "passed": true,
+      "quality_level": "Excellent",
+      "rejection_reasons": [],
+      "stage": "Stage 4: Overall Quality Score (BRISQUE)",
+      "stage_score": 98.01,
+      "warnings": []
+    }
+  ],
+  "status": "ACCEPTED",
+  "success": true,
+  "total_pages": 1,
+  "warnings": [
+    "Lighting slightly suboptimal - may affect quality",
+    "High white space detected - may be mostly blank",
+    "Some distortion or broader lines detected - may affect readability"
+  ]
+}
