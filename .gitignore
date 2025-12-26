@@ -147,5 +147,7 @@ cython_debug/
 *.db
 *.sqlite
 *.sqlite3
+uploads/
 
 .env
+
