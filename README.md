@@ -35,7 +35,9 @@ docker compose logs -f
 docker compose down
 ```
 
-**Access:** `http://localhost:5000` | **API Docs:** `http://localhost:5000/api/docs`
+**Access:** `http://localhost:${FLASK_PORT:-5000}` | **API Docs:** `http://localhost:${FLASK_PORT:-5000}/api/docs`
+
+> **Note:** The port is configured via the `FLASK_PORT` environment variable in your `.env` file. Default is 5000 if not set.
 
 ### Linux Setup (Local Installation)
 
@@ -65,7 +67,7 @@ pip install -r requirements.txt
 
 # 5. Configure environment
 cp env.example .env
-# Edit .env file with your settings (optional)
+# Edit .env file with your settings (required - especially FLASK_PORT)
 
 # 6. Create necessary directories
 mkdir -p uploads downloads cache logs
@@ -74,7 +76,7 @@ mkdir -p uploads downloads cache logs
 python app.py
 ```
 
-The application will start on `http://localhost:5000`
+The application will start on `http://localhost:${FLASK_PORT}` (configured in your `.env` file)
 
 ## Workflow Diagram
 

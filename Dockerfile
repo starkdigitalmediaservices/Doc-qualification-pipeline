@@ -36,12 +36,13 @@ RUN mkdir -p uploads downloads cache logs
 ENV FLASK_APP=app.py
 ENV PYTHONUNBUFFERED=1
 
-# Expose port
-EXPOSE 5000
+# Expose port (default 5000, can be overridden via FLASK_PORT env var)
+# Note: EXPOSE directive cannot use variables, but the actual port is controlled by FLASK_PORT env var
+EXPOSE 5001
 
-# Health check
+# Health check (uses FLASK_PORT environment variable)
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD python -c "import requests; requests.get('http://localhost:5000/api/health', timeout=5)" || exit 1
+    CMD sh -c "python -c \"import os, requests; port = os.getenv('FLASK_PORT', '5000'); requests.get(f'http://localhost:{port}/api/health', timeout=5)\"" || exit 1
 
 # Run with Gunicorn (using config file)
 CMD ["gunicorn", "--config", "gunicorn_config.py", "app:app"]

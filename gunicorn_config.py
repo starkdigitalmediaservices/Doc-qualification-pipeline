@@ -5,7 +5,10 @@ import multiprocessing
 import os
 
 # Server socket
-bind = f"0.0.0.0:{os.getenv('FLASK_PORT', '5000')}"
+flask_port = os.getenv('FLASK_PORT')
+if not flask_port:
+    raise ValueError("FLASK_PORT environment variable is required. Please set it in your .env file.")
+bind = f"0.0.0.0:{flask_port}"
 backlog = 2048
 
 # Worker processes
