@@ -2,6 +2,8 @@
 
 Automated quality verification system for government documents (NOC, No Dues, Index-II) before LLM processing. **100% local processing, zero ongoing costs.**
 
+**Version:** 1.6.0 | **Last Updated:** January 2025
+
 ## About the Project
 
 This pipeline filters out low-quality documents before they reach expensive LLM processing, reducing costs by 50-60% and manual review by 70-80%. It uses a 4-stage cascading quality check system that evaluates documents based on image quality, OCR readability, handwriting detection, and overall quality metrics.
@@ -35,9 +37,9 @@ docker compose logs -f
 docker compose down
 ```
 
-**Access:** `http://localhost:${FLASK_PORT:-5000}` | **API Docs:** `http://localhost:${FLASK_PORT:-5000}/api/docs`
+**Access:** `http://localhost:${FLASK_PORT:-5001}` | **API Docs:** `http://localhost:${FLASK_PORT:-5001}/api/docs`
 
-> **Note:** The port is configured via the `FLASK_PORT` environment variable in your `.env` file. Default is 5000 if not set.
+> **Note:** The port is configured via the `FLASK_PORT` environment variable in your `.env` file. Default is 5001, but can be changed to any available port.
 
 ### Linux Setup (Local Installation)
 
@@ -230,10 +232,10 @@ Document_Qualification_Pipeline/
 
 4-stage cascading filter (3-8 seconds per document):
 
-1. **Basic Quality** (50-100ms, 35% weight): Resolution, blur, brightness, contrast
-2. **OCR Confidence** (2-5s, 40% weight): Text readability, confidence scores
-3. **Handwriting Detection** (0.5-2s, 20% weight): Printed vs handwritten
-4. **BRISQUE Quality** (100-200ms, 5% weight): Overall image quality
+1. **Basic Quality** (50-100ms, 35% weight): Resolution, blur, brightness, contrast, white space, skew
+2. **OCR Confidence** (2-5s, 40% weight): Text readability, confidence scores, text regions, character count
+3. **Handwriting Detection** (0.5-2s, 20% weight): Printed vs handwritten (stroke width, baseline variance, character spacing, component analysis)
+4. **BRISQUE Quality** (100-200ms, 5% weight): Overall image quality (blind quality assessment)
 
 ## API Endpoints
 
@@ -261,9 +263,16 @@ Final Score = (Stage1 × 35%) + (Stage2 × 40%) + (Stage3 × 20%) + (Stage4 × 5
 
 ## Index-II Specialized Processor
 
-**Detection:** Content-based (text markers, visual structure, negative signals)  
-**Validation:** Lenient (OCR ≥ 30%, Score ≥ 50)  
-**Bold Text:** OCR ≥ 70% trusted over handwriting detection  
+**Detection:** Content-based (text markers, visual structure, negative signals)
+- Pattern matching for poor OCR quality ("index" + "ii", "regn" + "63")
+- Fallback detection: barcode + table + payment terms = Index-II
+- Payment table detection (removes "purchaser" as negative signal)
+- Exact word matching for negative signals (prevents false positives)
+
+**Validation:** Lenient (OCR ≥ 30%, Score ≥ 50)
+- OCR ≥ 30% means printed (typical for scanned government docs)
+- OCR ≥ 70% trusted over handwriting detection (bold text handling)
+
 **Routing:** Confidence ≥ 0.60 → Index-II pipeline, < 0.60 → General pipeline
 
 ## Performance
@@ -297,14 +306,16 @@ INDEX2_MIN_ACCEPT_SCORE=50
 GUNICORN_WORKERS=4
 ```
 
-## Recent Updates (v1.5.0)
+## Recent Updates (v1.6.0)
 
+- ✅ Fixed Florence timeout handling (prevents accepting handwritten documents)
+- ✅ Improved Index-II detection (pattern matching for poor OCR, fallback detection)
+- ✅ Fixed negative signal detection (exact word matching, payment table context)
+- ✅ Simplified user messages (no technical jargon, confidence scores only)
+- ✅ Index-II handwriting fix (OCR ≥ 30% means printed for scanned docs)
 - ✅ Docker support with Gunicorn (4 workers)
-- ✅ Simplified user messages (no technical details)
 - ✅ Index-II bold text handling (OCR ≥ 70% trusted)
-- ✅ Agreement/Will routing fixes (negative signals)
-- ✅ Stricter Index-II detection (only exact markers)
 
 ---
 
-**Version:** 1.5.0 | **Last Updated:** December 2025
+**Version:** 1.6.0 | **Last Updated:** January 2025

@@ -195,16 +195,16 @@ class Index2Detector:
             # Store image path for negative signal check (needed in confidence calculation)
             self.current_image_path = actual_image_path
             
-            # Method 1: Text content markers (most reliable)
-            text_indicators = self._check_text_content(actual_image_path)
-            
-            # Method 2: Visual structure (barcode, seals, layout)
-            visual_indicators = self._check_visual_structure(actual_image_path)
-            
             # CRITICAL CHECK: Early handwriting detection - extract text FIRST
             # Index-II documents are ALWAYS printed, so if OCR extracts very little, it's NOT Index-II
             extracted_text = self._extract_text_robust(actual_image_path)
             text_length = len(extracted_text.strip())
+            
+            # Method 1: Text content markers (most reliable) - pass extracted text for efficiency
+            text_indicators = self._check_text_content(actual_image_path, extracted_text)
+            
+            # Method 2: Visual structure (barcode, seals, layout)
+            visual_indicators = self._check_visual_structure(actual_image_path)
             
             # NEW: Early handwriting detection - reject immediately if very little text
             if text_length < 100:
@@ -469,18 +469,76 @@ class Index2Detector:
             logger.warning(f"Header extraction failed: {e}")
             return []
     
-    def _check_text_content(self, image_path: str) -> List[Dict]:
+    def _check_text_content(self, image_path: str, extracted_text: str = None) -> List[Dict]:
         """
         Extract text and look for Index-II specific markers.
         Enhanced with robust OCR for better Marathi extraction.
         Now includes targeted header extraction when standard OCR fails.
+        IMPROVED: Accepts pre-extracted text for efficiency.
         """
         try:
-            # Use robust text extraction
-            text = self._extract_text_robust(image_path)
+            # Use pre-extracted text if available, otherwise extract
+            if extracted_text is None:
+                text = self._extract_text_robust(image_path)
+            else:
+                text = extracted_text
             text_lower = text.lower()
             
             indicators_found = []
+            
+            # ==========================================
+            # LENIENT PATTERN MATCHING FOR POOR SCANS
+            # ==========================================
+            
+            # Pattern 1: "index" + "ii" or "2" anywhere
+            if 'index' in text_lower:
+                if any(x in text_lower for x in ['ii', ' 2', 'क्र', 'सूची']):
+                    indicators_found.append({
+                        'marker': 'Index-II (pattern match)',
+                        'type': 'CRITICAL',
+                        'description': 'Index-II header detected',
+                        'weight': 2.0
+                    })
+                    logger.info("✓ Found Index-II pattern match")
+            
+            # Pattern 2: "regn" + "63"
+            if 'regn' in text_lower and '63' in text:
+                indicators_found.append({
+                    'marker': 'regn:63m (pattern match)',
+                    'type': 'CRITICAL',
+                    'description': 'Registration type 63m',
+                    'weight': 2.0
+                })
+                logger.info("✓ Found regn:63m pattern")
+            
+            # Pattern 3: Sub-registrar terms
+            sub_registrar_terms = ['sub-registrar', 'sub registrar', 'joint sub', 'निबंधक', 'registrar class']
+            if any(term in text_lower for term in sub_registrar_terms):
+                indicators_found.append({
+                    'marker': 'Sub-Registrar (pattern match)',
+                    'type': 'STRONG',
+                    'description': 'Sub-Registrar office document',
+                    'weight': 1.0
+                })
+                logger.info("✓ Found Sub-Registrar reference")
+            
+            # Pattern 4: Payment table structure
+            # Index-II ALWAYS has specific payment details
+            payment_keywords = ['stamp duty', 'registration fee', 'echallan', 'purchaser', 'deface number']
+            payment_matches = sum(1 for kw in payment_keywords if kw in text_lower)
+            
+            if payment_matches >= 3:
+                indicators_found.append({
+                    'marker': 'Index-II payment table detected',
+                    'type': 'STRONG',
+                    'description': 'Payment details table structure',
+                    'weight': 1.0
+                })
+                logger.info(f"✓ Found {payment_matches}/{len(payment_keywords)} payment table keywords")
+            
+            # ==========================================
+            # EXACT CRITICAL MARKERS (if OCR works well)
+            # ==========================================
             
             # Check CRITICAL markers - UNIQUE to Index-II only
             for marker, description in self.critical_markers.items():
@@ -713,6 +771,13 @@ class Index2Detector:
             
             negative_signals = []
             
+            # CRITICAL: Check for payment table context FIRST
+            # If document has payment table, "purchaser" is EXPECTED, not negative
+            has_payment_table = (
+                'payment details' in text_lower or
+                ('stamp duty' in text_lower and 'registration fee' in text_lower)
+            )
+            
             # NOC/Certificate/Agreement/Will markers (case-insensitive, partial matches)
             noc_markers = {
                 # NOC/No Dues
@@ -748,43 +813,53 @@ class Index2Detector:
                 'executor': 'Will document',
                 'bequeath': 'Will document',
                 'bequeathed': 'Will document',
-                'vendor': 'Sale deed',
-                'purchaser': 'Purchase deed',
-                'assignor': 'Assignment deed',
-                'assignee': 'Assignment deed',
-                'transferor': 'Transfer deed',
-                'transferee': 'Transfer deed',
-                'power of attorney': 'Power of attorney (not Index-II)',
-                'poa': 'Power of attorney',
+                # DON'T add purchaser/vendor if payment table exists (they're EXPECTED in Index-II)
             }
             
-            # Check for markers (including partial word matches for OCR errors)
+            # Only add purchaser/vendor as negative if payment table doesn't exist
+            if not has_payment_table:
+                noc_markers['vendor'] = 'Sale deed'
+                noc_markers['purchaser'] = 'Purchase deed'
+            else:
+                logger.info("✓ Payment table detected - 'purchaser'/'vendor' are EXPECTED, not negative")
+            
+            # Add other assignment/transfer terms (but not purchaser/vendor if payment table exists)
+            if not has_payment_table:
+                noc_markers['assignor'] = 'Assignment deed'
+                noc_markers['assignee'] = 'Assignment deed'
+            noc_markers['transferor'] = 'Transfer deed'
+            noc_markers['transferee'] = 'Transfer deed'
+            noc_markers['power of attorney'] = 'Power of attorney (not Index-II)'
+            noc_markers['poa'] = 'Power of attorney'
+            
+            # Split text into words for exact matching
+            words = set(text_lower.split())
+            
+            # Check for markers - use exact word matching or full phrase matching
             for marker, description in noc_markers.items():
-                # Check exact match
-                if marker in text_lower:
-                    negative_signals.append({
-                        'marker': marker,
-                        'description': description,
-                        'penalty': 0.4
-                    })
-                    logger.warning(f"⚠ Found negative signal: {marker}")
-                # Also check if marker appears as part of a word (for OCR errors)
-                # e.g., "society" might be extracted as "societ" or "societv"
-                elif len(marker) > 4:  # Only for longer markers to avoid false positives
-                    marker_chars = set(marker.lower())
-                    # Check if most characters of marker appear in text
-                    for word in text_lower.split():
-                        if len(word) >= len(marker) * 0.7:  # At least 70% of marker length
-                            word_chars = set(word)
-                            overlap = len(marker_chars & word_chars) / len(marker_chars)
-                            if overlap >= 0.8:  # 80% character overlap
-                                negative_signals.append({
-                                    'marker': f'{marker}_partial_match',
-                                    'description': f'{description} (partial OCR match)',
-                                    'penalty': 0.3  # Lower penalty for partial match
-                                })
-                                logger.warning(f"⚠ Found negative signal (partial): {marker} in word '{word}'")
-                                break
+                marker_lower = marker.lower()
+                
+                # For multi-word phrases, check if the full phrase exists in text
+                if ' ' in marker:
+                    # Phrase matching: check if full phrase exists in text
+                    if marker_lower in text_lower:
+                        negative_signals.append({
+                            'marker': marker,
+                            'description': description,
+                            'penalty': 0.4,
+                            'match_type': 'phrase'
+                        })
+                        logger.warning(f"⚠ Found negative signal: {marker}")
+                else:
+                    # Single word: check for exact word match (not substring)
+                    if marker_lower in words:
+                        negative_signals.append({
+                            'marker': marker,
+                            'description': description,
+                            'penalty': 0.4,
+                            'match_type': 'exact'
+                        })
+                        logger.warning(f"⚠ Found negative signal: {marker}")
             
             return negative_signals
             
@@ -829,55 +904,53 @@ class Index2Detector:
         if negative_signals:
             logger.info(f"  Negative signal details: {[s['marker'] for s in negative_signals]}")
         
-        # RULE 0: STRICT - Negative signals ALWAYS take priority unless we have FULL unambiguous markers
+        # RULE 0: Negative signals - only reject if strong negatives + weak positives
         if len(negative_signals) > 0:
-            # Check negative signal types - expanded to include agreement/will/testament
-            strong_negative_markers = [
-                # NOC/No Dues
-                'no objection certificate', 'no objection', 'noc',
-                'no dues certificate', 'no dues',
-                'clearance certificate', 'society',
-                # Agreement/Will/Testament
-                'deed of assignment', 'assignment', 'agreement',
-                'sale agreement', 'purchase agreement', 'agreement to sell',
-                'will', 'testament', 'testator', 'bequeath', 'bequeathed',
-                'vendor', 'purchaser', 'assignor', 'assignee',
-                'transferor', 'transferee', 'power of attorney', 'poa'
-            ]
+            # Define strong negative signals (key document types)
+            strong_negative_keywords = {
+                'agreement': ['agreement deed', 'sale agreement', 'purchase agreement', 'agreement to sell'],
+                'will': ['will', 'testament', 'testator', 'executor', 'bequeath'],
+                'noc': ['no objection certificate', 'no objection', 'noc certificate'],
+                'clearance': ['clearance certificate', 'no dues certificate', 'no dues'],
+                'cooperative': ['co-operative society', 'housing society', 'cooperative society']
+            }
             
-            found_strong_negative = any(
-                any(sn in sig['marker'].lower() for sn in strong_negative_markers)
-                for sig in negative_signals
-            )
+            # Count strong negative signals (only exact/phrase matches, not partial)
+            strong_negative_signals = []
+            for sig in negative_signals:
+                # Only count if it's an exact or phrase match (not partial)
+                if sig.get('match_type') in ['exact', 'phrase']:
+                    marker_lower = sig['marker'].lower()
+                    for category, keywords in strong_negative_keywords.items():
+                        if any(kw.lower() in marker_lower or marker_lower in kw.lower() for kw in keywords):
+                            strong_negative_signals.append({
+                                'category': category,
+                                'keyword': marker_lower,
+                                'match_type': sig.get('match_type', 'unknown')
+                            })
+                            break
             
-            if found_strong_negative:
-                # Check if we have FULL, UNAMBIGUOUS Index-II markers (NOT partial matches)
-                # Only ignore negative signals if we have COMPLETE, EXACT Index-II markers
-                # Partial matches like "सूची + क्र.2 (partial match)" are NOT sufficient
-                full_unambiguous_markers = [
-                    'सूची क्र.2', 'सूची क्र.२',  # Full exact match only
-                    'index-ii', 'index ii',  # Full exact match
-                    'regn:63m', 'regn.63m',  # Full exact match
-                    'दुय्यम निबंधक'  # Full exact match
-                    # REMOVED: 'सूची + क्र.2 (partial match)' - partial matches should NOT override negative signals
-                ]
-                
-                has_full_marker = any(
-                    ind['marker'] in full_unambiguous_markers
-                    for ind in text_critical
-                )
-                
-                if has_full_marker:
-                    # Has FULL, EXACT Index-II marker - negative signal is false positive
-                    logger.info(f"  → FULL Index-II marker found ({[ind['marker'] for ind in text_critical if ind['marker'] in full_unambiguous_markers][0]}) - ignoring negative signals")
-                    # Continue to RULE 1
-                else:
-                    # Only partial/generic markers (like "गावाचे नाव" or "सूची + क्र.2 (partial match)") - trust negative signals
-                    penalty = sum(sig['penalty'] for sig in negative_signals)
-                    confidence = max(0.0, 0.20 - penalty)  # Lower base (0.20 instead of 0.25)
-                    partial_markers = [ind['marker'] for ind in text_critical if ind['marker'] not in full_unambiguous_markers]
-                    logger.info(f"  → RULE 0: STRONG negative signals (agreement/will/NOC) + only partial markers ({partial_markers}) = NOT Index-II, confidence={confidence:.2f}")
-                    return confidence
+            # Count positive markers
+            total_positive_markers = len(text_indicators) + len(visual_indicators)
+            critical_positive_count = len(text_critical) + len(text_strong)
+            
+            # Only reject if we have STRONG negative signals AND WEAK positive signals
+            if len(strong_negative_signals) >= 2 and total_positive_markers < 3:
+                # Strong negatives + weak positives = reject
+                penalty = sum(sig.get('penalty', 0.4) for sig in negative_signals)
+                confidence = max(0.0, 0.20 - penalty)
+                logger.info(f"  → RULE 0: STRONG negative signals ({len(strong_negative_signals)}) + weak positives ({total_positive_markers}) = NOT Index-II, confidence={confidence:.2f}")
+                return confidence
+            elif len(strong_negative_signals) >= 1 and critical_positive_count == 0:
+                # Single strong negative + no critical/strong positives = reject
+                penalty = sum(sig.get('penalty', 0.4) for sig in negative_signals)
+                confidence = max(0.0, 0.25 - penalty)
+                logger.info(f"  → RULE 0B: Strong negative signal ({len(strong_negative_signals)}) + no critical/strong positives = NOT Index-II, confidence={confidence:.2f}")
+                return confidence
+            else:
+                # Strong positives or weak negatives - trust positive signals
+                logger.info(f"  → RULE 0: Negative signals present ({len(negative_signals)}) but strong positives ({total_positive_markers} markers) - trusting positives")
+                # Continue to RULE 1
         
         # Check for insufficient text (handwritten documents)
         if any(sig.get('marker') == 'insufficient_text' for sig in negative_signals):
@@ -896,32 +969,77 @@ class Index2Detector:
             'दुय्यम निबंधक'
         ]
         
+        # Also include partial matches as they're strong indicators
+        partial_markers = [
+            'सूची + क्र.2 (partial match)',
+            'regn:63m (pattern match)',
+            'Index-II (pattern match)',
+            'Sub-Registrar (pattern match)'
+        ]
+        
         definitive_critical = [ind for ind in text_critical if ind['marker'] in definitive_markers]
+        partial_critical = [ind for ind in text_critical if ind['marker'] in partial_markers]
         
         if len(definitive_critical) >= 1:
             confidence = 0.85 + min(0.1, visual_score * 0.02)
             logger.info(f"  → RULE 1: DEFINITIVE CRITICAL text marker found ({definitive_critical[0]['marker']}), confidence={confidence:.2f}")
             return confidence
+        elif len(partial_critical) >= 1 and (len(text_strong) >= 1 or visual_score > 0.5):
+            # Partial critical marker + supporting evidence = high confidence
+            confidence = 0.75 + min(0.1, visual_score * 0.02)
+            logger.info(f"  → RULE 1: PARTIAL CRITICAL marker ({partial_critical[0]['marker']}) + supporting evidence, confidence={confidence:.2f}")
+            return confidence
         
-        # If we have weak critical markers (like "गावाचे नाव") but negative signals, reject
-        if len(text_critical) >= 1 and len(negative_signals) > 0:
-            weak_markers = [ind['marker'] for ind in text_critical if ind['marker'] not in definitive_markers]
-            if weak_markers:
-                penalty = sum(sig['penalty'] for sig in negative_signals)
-                confidence = max(0.0, 0.25 - penalty)
-                logger.info(f"  → RULE 1B: Weak critical markers ({weak_markers}) + negative signals = NOT Index-II, confidence={confidence:.2f}")
-                return confidence
+        # RULE 1B removed - negative signals are already handled in RULE 0
         
-        # RULE 2: Multiple strong markers + visual
-        if len(text_strong) >= 3 and visual_score > 1.0:
-            confidence = 0.65 + (text_score * 0.05)
-            logger.info(f"  → RULE 2: Multiple strong markers, confidence={confidence:.2f}")
+        # RULE 2: Multiple strong markers + visual (including partial critical markers)
+        # Count critical markers (including partial) as strong indicators
+        critical_or_strong_count = len(text_critical) + len(text_strong)
+        if critical_or_strong_count >= 2 and visual_score > 0.5:
+            confidence = 0.65 + min(0.15, (text_score * 0.05))
+            logger.info(f"  → RULE 2: Multiple strong/critical markers ({critical_or_strong_count}) + visual, confidence={confidence:.2f}")
+            return confidence
+        
+        # RULE 2.5: FALLBACK for scanned Index-II with poor OCR
+        # If we have barcode + table + payment terms + NO strong negatives = likely Index-II
+        has_barcode = any('barcode' in ind['marker'].lower() for ind in visual_indicators)
+        has_table = any('table' in ind['marker'].lower() for ind in visual_indicators)
+        
+        payment_markers_full = ['stamp duty', 'registration fee', 'echallan', 'purchaser', 'payment table', 'deface number']
+        payment_count = sum(
+            1 for ind in text_indicators 
+            if any(pm in ind['marker'].lower() for pm in payment_markers_full)
+        )
+        
+        # Count strong negative signals
+        strong_negative_keywords = {
+            'noc': ['no objection certificate', 'no objection', 'noc certificate', 'noc'],
+            'clearance': ['clearance certificate', 'no dues certificate', 'no dues'],
+            'agreement': ['agreement deed', 'sale agreement', 'purchase agreement'],
+            'will': ['will and testament', 'will', 'testament', 'testator'],
+            'cooperative': ['housing society', 'co-operative society', 'cooperative society', 'co-op', 'co-operative']
+        }
+        
+        strong_negative_count = 0
+        for sig in negative_signals:
+            if sig.get('match_type') in ['exact', 'phrase']:
+                marker_lower = sig['marker'].lower()
+                for category, keywords in strong_negative_keywords.items():
+                    if any(kw.lower() in marker_lower or marker_lower in kw.lower() for kw in keywords):
+                        strong_negative_count += 1
+                        break
+        
+        if (has_barcode and has_table and payment_count >= 3 and strong_negative_count == 0):
+            confidence = 0.75
+            logger.info(
+                f"  → RULE 2.5: FALLBACK detection - "
+                f"barcode + table + {payment_count} payment terms, no strong negatives = "
+                f"LIKELY Index-II (scanned document with poor OCR), confidence={confidence:.2f}"
+            )
             return confidence
         
         # RULE 3: Circumstantial evidence (barcode+table+payment terms, NO negatives)
         # STRICT: Agreement/Will docs also have payment tables but are NOT Index-II
-        has_barcode = any('barcode' in ind['marker'].lower() for ind in visual_indicators)
-        has_table = any('table' in ind['marker'].lower() for ind in visual_indicators)
         payment_markers = ['stamp duty', 'registration fee', 'echallan']
         found_payment_terms = [ind for ind in text_indicators 
                               if any(pm in ind['marker'].lower() for pm in payment_markers)]

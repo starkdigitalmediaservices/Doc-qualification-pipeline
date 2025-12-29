@@ -36,13 +36,16 @@ RUN mkdir -p uploads downloads cache logs
 ENV FLASK_APP=app.py
 ENV PYTHONUNBUFFERED=1
 
-# Expose port (default 5000, can be overridden via FLASK_PORT env var)
+# Expose port (configurable via FLASK_PORT environment variable)
 # Note: EXPOSE directive cannot use variables, but the actual port is controlled by FLASK_PORT env var
+# The port mapping in docker-compose.yml will use the FLASK_PORT value from .env file
+# Default port is 5001, but can be changed by setting FLASK_PORT in .env
 EXPOSE 5001
 
 # Health check (uses FLASK_PORT environment variable)
+# Default port is 5001, but will use FLASK_PORT from environment if set
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD sh -c "python -c \"import os, requests; port = os.getenv('FLASK_PORT', '5000'); requests.get(f'http://localhost:{port}/api/health', timeout=5)\"" || exit 1
+    CMD sh -c "python -c \"import os, requests; port = os.getenv('FLASK_PORT', '5001'); requests.get(f'http://localhost:{port}/api/health', timeout=5)\"" || exit 1
 
 # Run with Gunicorn (using config file)
 CMD ["gunicorn", "--config", "gunicorn_config.py", "app:app"]

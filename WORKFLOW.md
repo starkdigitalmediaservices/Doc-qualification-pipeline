@@ -89,8 +89,12 @@ FINAL DECISION
 - Distribution:
   - Concentrated (15-30%) = Signatures/stamps → Accept if OCR ≥ 30%
   - Spread out (> 50% regions) = Handwritten → Reject
-- Bold text: OCR ≥ 80% trusted over handwriting
+- Bold text: OCR ≥ 70% trusted over handwriting
 - Florence-2: Optional verification (20s timeout)
+- **Florence timeout handling:**
+  - Handwriting ≥ 40% → REJECT (can't verify, reject for safety)
+  - Handwriting 30-39% + OCR ≥ 75% → ACCEPT (likely bold text)
+  - Handwriting < 30% + OCR ≥ 70% → ACCEPT (likely printed)
 
 ### Stage 4: BRISQUE (5% weight, 100-200ms)
 - Overall image quality assessment
@@ -101,14 +105,20 @@ FINAL DECISION
 
 **Detection:**
 - Content-based (not filename)
-- Text markers: "सूची क्र.2", "regn:63m", "गावाचे नाव"
-- Visual: Barcode, seals, table structure
-- Negative signals: NOC, No Dues, Agreement, Will, Testament
-- Only full unambiguous markers override negative signals
+- **Pattern matching:** "index" + "ii"/"2", "regn" + "63" (works with poor OCR)
+- **Exact markers:** "सूची क्र.2", "regn:63m", "गावाचे नाव"
+- **Visual:** Barcode, seals, table structure
+- **Payment table detection:** Identifies Index-II payment structure (stamp duty, registration fee, etc.)
+- **Negative signals:** NOC, No Dues, Agreement, Will, Testament
+  - Uses exact word matching (prevents false positives)
+  - "Purchaser" not negative when payment table exists (expected in Index-II)
+- **Fallback detection:** Barcode + table + 3+ payment terms + no strong negatives = Index-II (confidence 0.75)
+- **Decision logic:** Only rejects when strong negatives (2+) + weak positives (<3 markers)
 
 **Validation (Lenient):**
-- OCR ≥ 30% (vs. 50% for general)
+- OCR ≥ 30% (vs. 50% for general) - typical for scanned government docs
 - Score ≥ 50 (vs. 60-70 for general)
+- OCR ≥ 30% means printed (Index-II documents are always printed)
 - OCR ≥ 70% → Trust OCR over handwriting (bold text handling)
 
 **Routing:**
@@ -159,13 +169,15 @@ INDEX2_MIN_ACCEPT_SCORE=50
 
 ---
 
-## Recent Updates (v1.5.0)
+## Recent Updates (v1.6.0)
 
-- ✅ Simplified user messages (no technical details)
-- ✅ Index-II bold text handling (OCR ≥ 70% trusted)
-- ✅ Agreement/Will routing fixes
-- ✅ Stricter Index-II detection (exact markers only)
+- ✅ Fixed Florence timeout handling (prevents accepting handwritten documents)
+- ✅ Improved Index-II detection (pattern matching, fallback detection, payment table context)
+- ✅ Fixed negative signal detection (exact word matching prevents false positives)
+- ✅ Simplified user messages (confidence scores only, no technical jargon)
+- ✅ Index-II handwriting fix (OCR ≥ 30% means printed for scanned documents)
+- ✅ Agreement/Will routing fixes (negative signals only reject when strong + weak positives)
 
 ---
 
-**Version:** 1.5.0 | **Last Updated:** December 2025
+**Version:** 1.6.0 | **Last Updated:** January 2025

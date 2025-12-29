@@ -11,7 +11,6 @@ __pycache__/
 build/
 develop-eggs/
 dist/
-downloads/
 eggs/
 .eggs/
 lib/
@@ -74,7 +73,7 @@ docs/_build/
 target/
 
 # Jupyter Notebook
-.ipynb_checkpoints
+.ipynb_checkpoints/
 
 # IPython
 profile_default/
@@ -102,11 +101,10 @@ celerybeat.pid
 # SageMath parsed files
 *.sage.py
 
-# Environments
-.env
-.venv
-env/
+# Python virtual environments
+.venv/
 venv/
+env/
 ENV/
 env.bak/
 venv.bak/
@@ -135,7 +133,7 @@ dmypy.json
 # Cython debug symbols
 cython_debug/
 
-# IDEs
+# IDEs and editors
 .vscode/
 .idea/
 *.swp
@@ -143,11 +141,40 @@ cython_debug/
 *~
 .DS_Store
 
-# Project specific
+# Project specific - Runtime directories (created at runtime)
+uploads/
+downloads/
+cache/
+logs/
+temp/
+tmp/
+
+# Project specific - Database files
 *.db
 *.sqlite
 *.sqlite3
-uploads/
 
+# Project specific - Test/Response files
+response.json
+response1.json
+*.json.bak
+
+# Accidental/temporary files
+=0.9.7.1
+
+# Environment files
 .env
+.env.local
+.env.*.local
 
+# Test documents (optional - uncomment if you don't want to track test files)
+# Documents/
+# test_documents/
+
+# Model files (if any are downloaded)
+*.pth
+*.pt
+*.h5
+*.onnx
+brisque_model.yml
+brisque_range.yml

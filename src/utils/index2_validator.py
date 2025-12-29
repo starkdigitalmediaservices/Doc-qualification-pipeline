@@ -254,19 +254,22 @@ class Index2Validator:
         Check if document is 100% handwritten (should reject these).
         Uses Florence-2 if available, otherwise uses OCR text analysis.
         
-        For Index-II documents: If OCR confidence is high (>= 70%), trust OCR over handwriting detection.
-        Bold text in Index-II documents can trigger false handwriting detection.
+        FIXED: For Index-II scanned documents, OCR >= 30% means printed (typical for scanned docs).
+        Index-II documents are ALWAYS printed, never handwritten.
         """
         try:
-            # CRITICAL: If OCR confidence is high (>= 70%), document is readable
-            # Index-II documents with bold text often have high handwriting % but are still printed
-            # Trust OCR over handwriting detection for high OCR confidence
-            if ocr_confidence is not None and ocr_confidence >= 70:
-                logger.info(f"High OCR confidence ({ocr_confidence:.1f}%) - trusting OCR, not fully handwritten (likely bold text)")
+            # CRITICAL FIX: If OCR confidence >= 30%, document is printed
+            # Index-II scanned documents typically have OCR 30-70% (not 90%+)
+            # Index-II documents are ALWAYS printed, never handwritten
+            if ocr_confidence is not None and ocr_confidence >= 30:
+                logger.info(
+                    f"OCR confidence ({ocr_confidence:.1f}%) >= 30% - "
+                    f"document is PRINTED (typical for scanned Index-II documents)"
+                )
                 return {
                     'is_fully_handwritten': False,
-                    'confidence': 0.9,
-                    'method': 'ocr_confidence_override'
+                    'confidence': 0.95,
+                    'method': 'ocr_confidence_threshold'
                 }
             
             # Try Florence-2 first (if available)

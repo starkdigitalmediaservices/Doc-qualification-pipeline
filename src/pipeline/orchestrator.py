@@ -17,6 +17,11 @@ from src.stages.stage4_brisque_quality import BRISQUEQualityScorer
 from src.utils.pdf_converter import PDFConverter
 from src.utils.image_processor import ImageProcessor
 
+load_dotenv()
+
+# Set up logger
+logger = logging.getLogger(__name__)
+
 # Optional Florence-2 integration (modular component)
 try:
     from src.utils.florence_classifier import get_florence_instance
@@ -32,11 +37,6 @@ try:
 except ImportError:
     INDEX2_PROCESSOR_AVAILABLE = False
     logger.warning("Index-II processor not available")
-
-load_dotenv()
-
-# Set up logger
-logger = logging.getLogger(__name__)
 
 
 class PipelineOrchestrator:
@@ -157,7 +157,7 @@ class PipelineOrchestrator:
                         return {
                             'status': 'ACCEPTED',
                             'priority': 'Normal',
-                            'message': 'Document accepted. Text is clearly readable and printed.'
+                            'message': 'Document accepted'
                         }
                     else:
                         # Florence confirmed handwritten and OCR not extremely high - reject
@@ -168,7 +168,7 @@ class PipelineOrchestrator:
                         return {
                             'status': 'REJECTED',
                             'priority': 'N/A',
-                            'message': 'Document is handwritten. Only printed documents are accepted.'
+                            'message': 'Document rejected'
                         }
                 
                 if florence_override and florence_override.get('is_printed'):
@@ -180,7 +180,7 @@ class PipelineOrchestrator:
                     return {
                         'status': 'ACCEPTED',
                         'priority': 'Normal',
-                        'message': f'Document accepted - Very high OCR confidence ({ocr_confidence:.1f}%) and Florence-2 confirmed printed text. Handwriting detection ({handwriting_pct:.1f}%) was false positive (likely bold text or formatting).',
+                        'message': 'Document accepted',
                         'florence_override': {
                             'applied': True,
                             'is_printed': True,
@@ -200,7 +200,7 @@ class PipelineOrchestrator:
                         return {
                             'status': 'ACCEPTED',
                             'priority': 'Normal',
-                            'message': 'Document accepted. Text is clearly readable and printed.'
+                            'message': 'Document accepted'
                         }
                     elif handwriting_pct >= 50:
                         # Very high handwriting (>= 50%) - even with high OCR, require Florence confirmation
@@ -212,7 +212,7 @@ class PipelineOrchestrator:
                         return {
                             'status': 'REJECTED',
                             'priority': 'N/A',
-                            'message': 'Document appears handwritten. Only printed documents are accepted.'
+                            'message': 'Document rejected'
                         }
         
         # ========================================
@@ -247,7 +247,7 @@ class PipelineOrchestrator:
             return {
                 'status': 'REJECTED',
                 'priority': 'N/A',
-                'message': 'Document text is unreadable. Please rescan with better quality.'
+                'message': 'Document rejected'
             }
         
         # Clearly handwritten (high percentage) - but only if not blurry
@@ -275,7 +275,7 @@ class PipelineOrchestrator:
                         return {
                             'status': 'ACCEPTED',
                             'priority': 'Normal',
-                            'message': 'Document accepted. Text is clearly readable and printed.'
+                            'message': 'Document accepted'
                         }
                     else:
                         # Florence confirmed handwritten and OCR not extremely high - reject
@@ -286,7 +286,7 @@ class PipelineOrchestrator:
                         return {
                             'status': 'REJECTED',
                             'priority': 'N/A',
-                            'message': 'Document is handwritten. Only printed documents are accepted.'
+                            'message': 'Document rejected'
                         }
                 
                 if florence_override and florence_override.get('is_printed'):
@@ -316,21 +316,21 @@ class PipelineOrchestrator:
                     return {
                         'status': 'ACCEPTED',
                         'priority': 'Normal',
-                        'message': f'Document accepted - Very high OCR confidence ({ocr_confidence:.1f}%) indicates readable printed text. Handwriting detection ({handwriting_pct:.1f}%) is likely false positive from bold text or formatting.'
+                        'message': 'Document accepted'
                     }
                 else:
                     # Florence did not confirm and OCR not high enough - reject
                     return {
                         'status': 'REJECTED',
                         'priority': 'N/A',
-                            'message': 'Document is handwritten. Only printed documents are accepted.'
+                        'message': 'Document rejected'
                     }
             else:
                 # OCR not high enough - reject without checking Florence
                 return {
                     'status': 'REJECTED',
                     'priority': 'N/A',
-                            'message': 'Document is handwritten. Only printed documents are accepted.'
+                            'message': 'Document rejected'
                 }
         
         # Handwriting 30-39% - check Florence if OCR is good
@@ -349,7 +349,7 @@ class PipelineOrchestrator:
                     return {
                         'status': 'ACCEPTED',
                         'priority': 'Normal',
-                        'message': f'Document accepted - Florence-2 confirmed printed text (confidence: {florence_override.get("confidence", 0):.1%}). Handwriting detection was false positive.',
+                        'message': 'Document accepted',
                         'florence_override': {
                             'applied': True,
                             'is_printed': True,
@@ -668,7 +668,7 @@ class PipelineOrchestrator:
                 return {
                     'status': 'ACCEPTED',
                     'priority': 'Normal',
-                    'message': 'Document accepted. Text is clearly readable and printed.'
+                    'message': 'Document accepted'
                 }
         
         # No consensus decision - use scoring system
@@ -761,42 +761,74 @@ class PipelineOrchestrator:
                     f"OCR: {ocr_confidence:.1f}%, Handwriting: {handwriting_pct:.1f}%"
                 )
                 
-                # STRICTER FALLBACK: If Florence times out and handwriting is significant, REJECT
-                if handwriting_pct > 35:
+                # CRITICAL FIX: Don't accept handwritten documents when Florence times out
+                # High OCR just means CLEAR text, not PRINTED text
+                # Check handwriting percentage FIRST before trusting OCR
+                
+                if handwriting_pct >= 40:
+                    # High handwriting detected - can't verify with Florence
+                    # REJECT to avoid false positive (accepting handwritten docs)
                     logger.warning(
-                        f"High handwriting ({handwriting_pct:.1f}%) + Florence timeout = REJECT "
-                        f"(cannot verify if handwritten)"
+                        f"Florence timeout + high handwriting ({handwriting_pct:.1f}%) - "
+                        f"REJECTING for safety (cannot confirm if printed)"
                     )
                     return {
                         'is_printed': False,
-                        'confidence': 0.0,
-                        'explanation': 'Florence timeout - cannot verify',
+                        'confidence': 0.80,
+                        'explanation': (
+                            f'High handwriting detected ({handwriting_pct:.1f}%) and Florence timeout - '
+                            f'rejecting to avoid accepting handwritten documents'
+                        ),
                         'reject_reason': 'Document appears handwritten. Only printed documents are accepted.'
                     }
-                elif ocr_confidence >= 75 and handwriting_pct < 35:
-                    # Only trust OCR if it's VERY high and handwriting is moderate
-                    logger.info(
-                        f"Very high OCR ({ocr_confidence:.1f}%) + moderate handwriting ({handwriting_pct:.1f}%) "
-                        f"- trusting OCR over handwriting despite Florence timeout"
-                    )
-                    return {
-                        'is_printed': True,
-                        'confidence': 0.7,
-                        'explanation': 'Very high OCR - likely bold text',
-                        'reject_reason': None
-                    }
+                
+                elif handwriting_pct >= 30:
+                    # Moderate handwriting - check OCR confidence
+                    if ocr_confidence >= 75:
+                        # Very high OCR + moderate handwriting might be bold text
+                        logger.info(
+                            f"Florence timeout - very high OCR ({ocr_confidence:.1f}%) "
+                            f"with moderate handwriting ({handwriting_pct:.1f}%) - likely bold text"
+                        )
+                        return {
+                            'is_printed': True,
+                            'confidence': 0.70,
+                            'explanation': f'Very high OCR with moderate handwriting - likely bold text',
+                            'reject_reason': None
+                        }
+                    else:
+                        # Moderate OCR + moderate handwriting - can't determine, reject for safety
+                        logger.warning(
+                            f"Florence timeout + moderate handwriting ({handwriting_pct:.1f}%) "
+                            f"+ moderate OCR ({ocr_confidence:.1f}%) - cannot determine, rejecting for safety"
+                        )
+                        return {
+                            'is_printed': False,
+                            'confidence': 0.70,
+                            'explanation': f'Cannot determine if printed or handwritten - rejecting for safety',
+                            'reject_reason': 'Document quality unclear. Please provide clearer scan.'
+                        }
+                
                 else:
-                    # Uncertain - be conservative and reject
-                    logger.warning(
-                        f"Florence timeout + uncertain signals (OCR: {ocr_confidence:.1f}%, "
-                        f"Handwriting: {handwriting_pct:.1f}%) - rejecting for safety"
-                    )
-                    return {
-                        'is_printed': False,
-                        'confidence': 0.0,
-                        'explanation': 'Florence timeout - cannot verify',
-                        'reject_reason': 'Florence timeout - cannot verify document type, rejecting for safety'
-                    }
+                    # Low handwriting (<30%) + high OCR = likely printed
+                    if ocr_confidence >= 70:
+                        logger.info(
+                            f"Florence timeout - high OCR ({ocr_confidence:.1f}%) "
+                            f"with low handwriting ({handwriting_pct:.1f}%) suggests printed"
+                        )
+                        return {
+                            'is_printed': True,
+                            'confidence': 0.70,
+                            'explanation': f'High OCR with low handwriting suggests printed text',
+                            'reject_reason': None
+                        }
+                    else:
+                        # Low OCR + low handwriting - can't determine
+                        logger.warning(
+                            f"Florence timeout + low OCR ({ocr_confidence:.1f}%) - "
+                            f"falling back to other handwriting detection signals"
+                        )
+                        return None  # Don't override, let other checks decide
             
             if florence_error[0]:
                 logger.warning(f"Florence classification error: {florence_error[0]}")
@@ -893,7 +925,7 @@ class PipelineOrchestrator:
             return {
                 'status': 'REJECTED',
                 'priority': 'N/A',
-                'message': 'Document has critical quality issues - cannot process'
+                'message': 'Document rejected'
             }
         
         # Use scoring thresholds for decision
@@ -913,7 +945,7 @@ class PipelineOrchestrator:
                 return {
                     'status': 'ACCEPTED',
                     'priority': 'High' if final_score >= 75 else 'Normal',
-                    'message': f'High quality readable document (OCR: {ocr_confidence:.1f}%) - send to LLM for processing'
+                    'message': f'Document accepted (confidence: {final_score:.0f}%)'
                 }
         elif ocr_confidence is not None and ocr_confidence >= 60:
             # Good OCR - document is readable
@@ -921,7 +953,7 @@ class PipelineOrchestrator:
                 return {
                     'status': 'ACCEPTED',
                     'priority': 'High' if final_score >= 85 else 'Normal',
-                    'message': 'Document accepted. Readable document.'
+                    'message': f'Document accepted (confidence: {final_score:.0f}%)'
                 }
         
         # Standard acceptance logic
@@ -929,19 +961,19 @@ class PipelineOrchestrator:
             return {
                 'status': 'ACCEPTED',
                 'priority': 'High' if final_score >= 85 else 'Normal',
-                'message': 'Quality acceptable - send to LLM for processing'
+                'message': f'Document accepted (confidence: {final_score:.0f}%)'
             }
         elif final_score >= score_review:
             return {
                 'status': 'FLAG_FOR_REVIEW',
                 'priority': 'Low',
-                'message': 'Marginal quality - flag for manual review before processing'
+                'message': f'Document flagged for review (confidence: {final_score:.0f}%)'
             }
         else:
             return {
                 'status': 'REJECTED',
                 'priority': 'N/A',
-                'message': 'Quality too low - do not process'
+                'message': f'Document rejected (confidence: {final_score:.0f}%)'
             }
     
     def process_document(self, file_path: str, temp_dir: Optional[str] = None) -> Dict:
@@ -1429,6 +1461,16 @@ class PipelineOrchestrator:
                 florence_override_info = page_result.get('florence_override')
                 break  # Use first override found
         
+        # Format message with confidence score if not already included
+        message = status_info['message']
+        if 'confidence' not in message.lower() and final_score is not None:
+            if status_info['status'] == 'ACCEPTED':
+                message = f'Document accepted (confidence: {final_score:.0f}%)'
+            elif status_info['status'] == 'REJECTED':
+                message = f'Document rejected (confidence: {final_score:.0f}%)'
+            elif status_info['status'] == 'FLAG_FOR_REVIEW':
+                message = f'Document flagged for review (confidence: {final_score:.0f}%)'
+        
         result = {
             'success': True,
             'file_path': file_path,
@@ -1438,11 +1480,11 @@ class PipelineOrchestrator:
             'final_quality_score': final_score,
             'has_critical_failures': has_critical_failures,
             'critical_failures': all_critical_failures,
-            'warnings': all_warnings,
+            'warnings': [],  # Don't show warnings in UI
             'status': status_info['status'],
-            'priority': status_info['priority'],
-            'message': status_info['message'],
-            'rejection_reasons': all_critical_failures + all_warnings if status_info['status'] != 'ACCEPTED' else [],
+            'priority': status_info.get('priority', 'Normal'),  # Keep priority for backend, but don't emphasize in UI
+            'message': message,
+            'rejection_reasons': all_critical_failures if status_info['status'] != 'ACCEPTED' else [],
             'stage_results': stage_results,
             'page_results': page_results,  # Results for each page
             'best_page': best_page_result['page_number'] if best_page_result else 1
